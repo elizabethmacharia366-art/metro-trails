@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 
-export type GameEvent = { type: 'mission' | 'discovery' | 'mode' | 'pause' | 'shop' | 'inventory'; amount?: number; detail?: string }
+export type GameEvent = { type: 'mission' | 'discovery' | 'mode' | 'pause' | 'shop' | 'inventory' | 'position' | 'interaction'; amount?: number; detail?: string; x?: number; z?: number }
 
 const roads = [-72, -48, -24, 0, 24, 48, 72]
 const buildingColors = ['#d0a470', '#c7d4dc', '#9d7474', '#e6d4ad', '#6d8493']
@@ -44,10 +44,11 @@ export function createCity(canvas: HTMLCanvasElement, onEvent: (event: GameEvent
   const player = person('#f8fafc', 1.12); player.position.set(3.3, 0, 9); player.visible = false; scene.add(player)
   let playerMixer: THREE.AnimationMixer | undefined
   new GLTFLoader().load('/assets/soldier.glb', (gltf) => { player.children.forEach((part) => part.visible = false); const model = gltf.scene; model.scale.setScalar(1.05); model.rotation.y = Math.PI; player.add(model); playerMixer = new THREE.AnimationMixer(model); playerMixer.clipAction(gltf.animations[1] ?? gltf.animations[0]).play() })
-  const crowd: { mesh: THREE.Group; speed: number; limit: number; active: boolean }[] = []
+  const crowd: { mesh: THREE.Group; speed: number; limit: number; active: boolean; line: string }[] = []
+  const dialogue = ['Beautiful day for a city drive.', 'The market has useful gear if you have cash.', 'Stay clear of traffic at the crossroads.', 'I heard there is a discovery near the old cinema.', 'The city changes when the lights come on.']
   for (let index = 0; index < 36; index += 1) {
     const walker = person(clothes[index % clothes.length]); const horizontal = index % 2 === 0; const lane = roads[index % roads.length] + (index % 3 - 1) * 5.8
-    walker.position.set(horizontal ? -82 + Math.random() * 164 : lane, 0, horizontal ? lane : -82 + Math.random() * 164); walker.rotation.y = horizontal ? Math.PI / 2 : 0; scene.add(walker); crowd.push({ mesh: walker, speed: .5 + Math.random() * .5, limit: 76, active: true })
+    walker.position.set(horizontal ? -82 + Math.random() * 164 : lane, 0, horizontal ? lane : -82 + Math.random() * 164); walker.rotation.y = horizontal ? Math.PI / 2 : 0; scene.add(walker); crowd.push({ mesh: walker, speed: .5 + Math.random() * .5, limit: 76, active: true, line: dialogue[index % dialogue.length] })
   }
   const shopPosition = new THREE.Vector3(-16, 0, -14); const shop = new THREE.Group(); const shopFront = new THREE.Mesh(new THREE.BoxGeometry(7, 4, 5), new THREE.MeshStandardMaterial({ color: '#445a70' })); shopFront.position.y = 2; const sign = new THREE.Mesh(new THREE.PlaneGeometry(5.7, 1), new THREE.MeshBasicMaterial({ color: '#facc15' })); sign.position.set(0, 3.3, 2.52); shop.add(shopFront, sign); shop.position.copy(shopPosition); scene.add(shop)
   const traffic: { mesh: THREE.Group; speed: number; horizontal: boolean; limit: number }[] = []
@@ -67,8 +68,9 @@ export function createCity(canvas: HTMLCanvasElement, onEvent: (event: GameEvent
     else onEvent({ type: 'mode', detail: 'Move closer to the car to enter it.' })
   }
   const hitNearest = () => { const target = crowd.filter((npc) => npc.active).sort((a, b) => player.position.distanceTo(a.mesh.position) - player.position.distanceTo(b.mesh.position))[0]; if (target && player.position.distanceTo(target.mesh.position) < 3.3) { target.active = false; target.mesh.rotation.z = Math.PI / 2; onEvent({ type: 'mode', detail: 'NPC knocked down. The city reacts to reckless behavior.' }) } else onEvent({ type: 'mode', detail: 'No NPC close enough to interact with.' }) }
-  const down = (event: KeyboardEvent) => { const key = event.key.toLowerCase(); if (key === 'enter' && !event.repeat) toggleVehicle(); if (key === 'escape' && !event.repeat) { paused = !paused; onEvent({ type: 'pause', detail: paused ? 'paused' : 'playing' }) } if (key === 'i' && !event.repeat) onEvent({ type: 'inventory' }); if (key === 'f' && !event.repeat && !driving && !paused) hitNearest(); keys.add(key) }; const up = (event: KeyboardEvent) => keys.delete(event.key.toLowerCase()); addEventListener('keydown', down); addEventListener('keyup', up)
-  let frame = 0; let last = performance.now()
+  const talkNearest = () => { const target = crowd.filter((npc) => npc.active).sort((a, b) => player.position.distanceTo(a.mesh.position) - player.position.distanceTo(b.mesh.position))[0]; if (target && player.position.distanceTo(target.mesh.position) < 4) onEvent({ type: 'interaction', detail: `Resident: “${target.line}”` }); else onEvent({ type: 'interaction', detail: 'Walk close to a resident to talk.' }) }
+  const down = (event: KeyboardEvent) => { const key = event.key.toLowerCase(); if (key === 'enter' && !event.repeat) toggleVehicle(); if (key === 'escape' && !event.repeat) { paused = !paused; onEvent({ type: 'pause', detail: paused ? 'paused' : 'playing' }) } if (key === 'i' && !event.repeat) onEvent({ type: 'inventory' }); if (key === 'f' && !event.repeat && !driving && !paused) hitNearest(); if (key === 'q' && !event.repeat && !driving && !paused) talkNearest(); keys.add(key) }; const up = (event: KeyboardEvent) => keys.delete(event.key.toLowerCase()); addEventListener('keydown', down); addEventListener('keyup', up)
+  let frame = 0; let last = performance.now(); let lastMapUpdate = 0
   const resize = () => { const { clientWidth: width, clientHeight: height } = canvas; renderer.setSize(width, height, false); camera.aspect = width / height; camera.updateProjectionMatrix() }; const observer = new ResizeObserver(resize); observer.observe(canvas); resize()
   const tick = (now: number) => {
     const delta = Math.min((now - last) / 1000, .05); last = now
@@ -82,6 +84,7 @@ export function createCity(canvas: HTMLCanvasElement, onEvent: (event: GameEvent
       if (!driving) { verticalVelocity -= 18 * delta; player.position.y = Math.max(0, player.position.y + verticalVelocity * delta); if (player.position.y === 0) verticalVelocity = 0 }
       actor.position.x = THREE.MathUtils.clamp(actor.position.x, -85, 85); actor.position.z = THREE.MathUtils.clamp(actor.position.z, -85, 85)
       const desired = actor.position.clone().add(new THREE.Vector3(0, driving ? 10 : 7, driving ? 16 : 11).applyAxisAngle(new THREE.Vector3(0, 1, 0), actor.rotation.y)); camera.position.lerp(desired, .065); camera.lookAt(actor.position.x, 1, actor.position.z)
+      if (now - lastMapUpdate > 180) { lastMapUpdate = now; onEvent({ type: 'position', x: actor.position.x, z: actor.position.z }) }
       discoveries.forEach((item) => { if (item.found) return; item.gem.rotation.y += delta * 2; item.gem.position.y = 2 + Math.sin(now / 260) * .35; if (actor.position.distanceTo(item.gem.position) < 4) { item.found = true; scene.remove(item.gem); onEvent({ type: 'discovery', amount: 100, detail: item.detail }) } })
       if (mission < targets.length && actor.position.distanceTo(marker.position) < 4.7) { onEvent({ type: 'mission', amount: [250, 400, 650][mission] }); mission += 1; if (mission < targets.length) marker.position.copy(targets[mission]); else marker.visible = false }
       if (actor.position.distanceTo(shopPosition) < 7 && !shopPrompted) { shopPrompted = true; onEvent({ type: 'shop', detail: 'Metro Market is open — buy gear with your cash.' }) }
