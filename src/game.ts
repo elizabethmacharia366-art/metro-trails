@@ -64,7 +64,7 @@ export function createCity(canvas: HTMLCanvasElement, onEvent: (event: GameEvent
   car.position.set(0, 0, 9); scene.add(car)
   const player = person('#f8fafc', 1.12); player.position.set(3.3, 0, 9); player.visible = false; scene.add(player)
   let playerMixer: THREE.AnimationMixer | undefined; let playerAction: THREE.AnimationAction | undefined
-  new GLTFLoader().load('/assets/soldier.glb', (gltf) => { player.children.forEach((part) => part.visible = false); const model = gltf.scene; model.scale.setScalar(1.05); model.rotation.y = Math.PI; player.add(model); playerMixer = new THREE.AnimationMixer(model); playerAction = playerMixer.clipAction(gltf.animations[1] ?? gltf.animations[0]); playerAction.play(); playerAction.paused = true })
+  new GLTFLoader().load('/assets/soldier.glb', (gltf) => { player.children.forEach((part) => part.visible = false); const model = gltf.scene; model.scale.setScalar(1.05); model.rotation.y = 0; player.add(model); playerMixer = new THREE.AnimationMixer(model); playerAction = playerMixer.clipAction(gltf.animations[1] ?? gltf.animations[0]); playerAction.play(); playerAction.paused = true })
   const crowd: { mesh: THREE.Group; speed: number; limit: number; active: boolean; line: string }[] = []
   const dialogue = ['Beautiful day for a city drive.', 'The market has useful gear if you have cash.', 'Stay clear of traffic at the crossroads.', 'I heard there is a discovery near the old cinema.', 'The city changes when the lights come on.']
   const skinTones = ['#f0c3a4', '#c98e6b', '#9f6248', '#70412f', '#e1ad87']
