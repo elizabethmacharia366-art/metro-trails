@@ -52,7 +52,7 @@ export function createCity(canvas: HTMLCanvasElement, onEvent: (event: GameEvent
   const discoveries = [[-47, -47, 'Old cinema ticket'], [48, 24, 'Street-art note'], [-24, 48, 'Radio fragment']].map(([x, z, detail]) => { const gem = new THREE.Mesh(new THREE.OctahedronGeometry(1), new THREE.MeshStandardMaterial({ color: '#38f5e8', emissive: '#0d9488', emissiveIntensity: 1.5 })); gem.position.set(Number(x), 2, Number(z)); scene.add(gem); return { gem, detail: String(detail), found: false } })
   const keys = new Set<string>(); let started = false; let driving = true; let verticalVelocity = 0
   const canMove = (position: THREE.Vector3, radius: number) => !walls.some((wall) => wall.clone().expandByScalar(radius).containsPoint(position))
-  const move = (object: THREE.Object3D, speed: number, delta: number, radius: number) => { const next = new THREE.Vector3(0, 0, speed * delta).applyQuaternion(object.quaternion).add(object.position); if (canMove(next, radius)) object.position.copy(next) }
+  const move = (object: THREE.Object3D, speed: number, delta: number, radius: number) => { const next = new THREE.Vector3(0, 0, -speed * delta).applyQuaternion(object.quaternion).add(object.position); if (canMove(next, radius)) object.position.copy(next) }
   const toggleVehicle = () => {
     if (!started) return
     if (driving) { player.position.copy(car.position).add(new THREE.Vector3(3.1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), car.rotation.y)); player.rotation.y = car.rotation.y; player.visible = true; driving = false; onEvent({ type: 'mode', detail: 'On foot — press E beside the car to enter.' }) }
