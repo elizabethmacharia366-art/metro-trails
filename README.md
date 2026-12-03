@@ -2,6 +2,8 @@
 
 Metro Trails is a modern React, TypeScript, Tailwind CSS, and Three.js 3D city game prototype. It contains a driveable vehicle, animated residents, mission checkpoints, and collectible discoveries.
 
+The player character uses the `Soldier.glb` example model from the Three.js project, which is distributed under the MIT license. It is kept in `public/assets` as an implementation-ready asset placeholder.
+
 ## Run locally
 
 ```bash

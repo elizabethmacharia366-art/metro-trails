@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 
 export type GameEvent = { type: 'mission' | 'discovery' | 'mode'; amount?: number; detail?: string }
 
@@ -35,6 +36,8 @@ export function createCity(canvas: HTMLCanvasElement, onEvent: (event: GameEvent
   const car = vehicle('#ef4444')
   car.position.set(0, 0, 9); scene.add(car)
   const player = person('#f8fafc', 1.12); player.position.set(3.3, 0, 9); player.visible = false; scene.add(player)
+  let playerMixer: THREE.AnimationMixer | undefined
+  new GLTFLoader().load('/assets/soldier.glb', (gltf) => { player.children.forEach((part) => part.visible = false); const model = gltf.scene; model.scale.setScalar(1.05); model.rotation.y = Math.PI; player.add(model); playerMixer = new THREE.AnimationMixer(model); playerMixer.clipAction(gltf.animations[1] ?? gltf.animations[0]).play() })
   const crowd: { mesh: THREE.Group; speed: number; limit: number }[] = []
   for (let index = 0; index < 36; index += 1) {
     const walker = person(clothes[index % clothes.length]); const horizontal = index % 2 === 0; const lane = roads[index % roads.length] + (index % 3 - 1) * 5.8
@@ -76,7 +79,7 @@ export function createCity(canvas: HTMLCanvasElement, onEvent: (event: GameEvent
     crowd.forEach(({ mesh, speed, limit }) => { mesh.translateZ(speed * delta); if (Math.abs(mesh.position.x) > limit || Math.abs(mesh.position.z) > limit) mesh.rotation.y += Math.PI; const legs = mesh.userData.legs as THREE.Mesh[]; legs.forEach((leg, index) => leg.rotation.x = Math.sin(now / 120 * speed + index * Math.PI) * .55) })
     traffic.forEach(({ mesh, speed, limit }) => { mesh.translateZ(speed * delta); if (Math.abs(mesh.position.x) > limit || Math.abs(mesh.position.z) > limit) mesh.position.multiplyScalar(-.98) })
     if (!driving) { const legs = player.userData.legs as THREE.Mesh[]; legs.forEach((leg, index) => leg.rotation.x = Math.sin(now / 90 + index * Math.PI) * .6) }
-    marker.rotation.y += delta; renderer.render(scene, camera); frame = requestAnimationFrame(tick)
+    playerMixer?.update(delta); marker.rotation.y += delta; renderer.render(scene, camera); frame = requestAnimationFrame(tick)
   }; frame = requestAnimationFrame(tick)
   return { start: () => { started = true; onEvent({ type: 'mode', detail: 'Driving — press E to exit the car.' }) }, stop: () => { cancelAnimationFrame(frame); observer.disconnect(); removeEventListener('keydown', down); removeEventListener('keyup', up); renderer.dispose() } }
 }
