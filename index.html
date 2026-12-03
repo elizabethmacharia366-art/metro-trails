@@ -4,19 +4,9 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Metro Trails</title>
-    <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
-    <div id="hud">
-      <header>
-        <div><span class="eyebrow">OPEN CITY PROTOTYPE</span><h1>METRO TRAILS</h1></div>
-        <div id="cash">$ 0</div>
-      </header>
-      <section id="mission-card"><span class="eyebrow">ACTIVE MISSION</span><h2 id="mission-title">First Shift</h2><p id="mission-copy">Drive to the glowing garage marker.</p><div class="progress"><i id="mission-progress"></i></div></section>
-      <section id="legend"><b>Drive</b> WASD / arrows &nbsp; <b>Brake</b> Space &nbsp; <b>Camera</b> drag &nbsp; <b>Discover</b> glowing icons</section>
-      <canvas id="map" width="170" height="170" aria-label="City minimap"></canvas>
-    </div>
-    <div id="start-screen"><div class="panel"><span class="eyebrow">WELCOME TO</span><h1>METRO TRAILS</h1><p>A small, living 3D city: take your car through streets, meet people, uncover local stories, and complete missions.</p><button id="start-button">ENTER THE CITY</button><small>Tip: use WASD or arrow keys to drive.</small></div></div>
-    <script type="module" src="main.js"></script>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

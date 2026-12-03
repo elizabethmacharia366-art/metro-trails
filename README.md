@@ -1,10 +1,15 @@
 # Metro Trails
 
-A playable browser-based 3D open-city prototype with a driveable car, moving residents, three sequential missions, collectible city discoveries, and a minimap.
+Metro Trails is a modern React, TypeScript, Tailwind CSS, and Three.js 3D city game prototype. It contains a driveable vehicle, animated residents, mission checkpoints, and collectible discoveries.
 
 ## Run locally
 
-Open `index.html` in a modern browser, or serve this directory with any static web server. An internet connection is required the first time because Three.js and web fonts load from CDNs.
+```bash
+npm install
+npm run dev
+```
+
+Use `npm run build` to make a production build.
 
 ## Controls
 
