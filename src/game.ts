@@ -50,12 +50,15 @@ export function createCity(canvas: HTMLCanvasElement, onEvent: (event: GameEvent
   roads.forEach((road) => { const h = new THREE.Mesh(new THREE.BoxGeometry(190, .1, 11), roadMaterial); h.position.set(0, .06, road); const v = new THREE.Mesh(new THREE.BoxGeometry(11, .1, 190), roadMaterial); v.position.set(road, .06, 0); scene.add(h, v) })
   const sidewalkMaterial = new THREE.MeshStandardMaterial({ color: '#b8c0c5', roughness: .95 })
   const curbMaterial = new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: .85 })
-  roads.forEach((road) => [-1, 1].forEach((side) => {
-    const horizontalWalkway = new THREE.Mesh(new THREE.BoxGeometry(190, .12, 2.2), sidewalkMaterial); horizontalWalkway.position.set(0, .1, road + side * 7); scene.add(horizontalWalkway)
-    const verticalWalkway = new THREE.Mesh(new THREE.BoxGeometry(2.2, .12, 190), sidewalkMaterial); verticalWalkway.position.set(road + side * 7, .1, 0); scene.add(verticalWalkway)
-    const horizontalCurb = new THREE.Mesh(new THREE.BoxGeometry(190, .22, .18), curbMaterial); horizontalCurb.position.set(0, .18, road + side * 5.65); scene.add(horizontalCurb)
-    const verticalCurb = new THREE.Mesh(new THREE.BoxGeometry(.18, .22, 190), curbMaterial); verticalCurb.position.set(road + side * 5.65, .18, 0); scene.add(verticalCurb)
-  }))
+  const sidewalkGaps = [-95, ...roads.flatMap((road) => [road - 5.7, road + 5.7]), 95]
+  const sidewalkSegments = Array.from({ length: sidewalkGaps.length / 2 }, (_, index) => [sidewalkGaps[index * 2], sidewalkGaps[index * 2 + 1]] as const)
+  roads.forEach((road) => [-1, 1].forEach((side) => sidewalkSegments.forEach(([start, end]) => {
+    const length = end - start; const center = (start + end) / 2
+    const horizontalWalkway = new THREE.Mesh(new THREE.BoxGeometry(length, .12, 2.2), sidewalkMaterial); horizontalWalkway.position.set(center, .1, road + side * 7); scene.add(horizontalWalkway)
+    const verticalWalkway = new THREE.Mesh(new THREE.BoxGeometry(2.2, .12, length), sidewalkMaterial); verticalWalkway.position.set(road + side * 7, .1, center); scene.add(verticalWalkway)
+    const horizontalCurb = new THREE.Mesh(new THREE.BoxGeometry(length, .22, .18), curbMaterial); horizontalCurb.position.set(center, .18, road + side * 5.65); scene.add(horizontalCurb)
+    const verticalCurb = new THREE.Mesh(new THREE.BoxGeometry(.18, .22, length), curbMaterial); verticalCurb.position.set(road + side * 5.65, .18, center); scene.add(verticalCurb)
+  })))
   for (let x = -78; x <= 78; x += 18) for (const z of [-30, 18, 66]) { const pole = new THREE.Mesh(new THREE.CylinderGeometry(.08, .12, 6, 8), new THREE.MeshStandardMaterial({ color: '#243041', metalness: .4 })); pole.position.set(x, 3, z + 7); const lamp = new THREE.Mesh(new THREE.SphereGeometry(.24, 10, 8), new THREE.MeshStandardMaterial({ color: '#fff1ad', emissive: '#ffd65a', emissiveIntensity: 2.2 })); lamp.position.set(x, 5.9, z + 7); scene.add(pole, lamp) }
   const lights: THREE.Mesh[] = []
   for (const x of [-48, 0, 48]) for (const z of [-48, 0, 48]) { const pole = new THREE.Mesh(new THREE.CylinderGeometry(.1, .14, 5.3, 8), new THREE.MeshStandardMaterial({ color: '#253044' })); pole.position.set(x + 4.1, 2.65, z + 4.1); const housing = new THREE.Mesh(new THREE.BoxGeometry(.55, 1.45, .45), new THREE.MeshStandardMaterial({ color: '#18202c' })); housing.position.set(x + 4.1, 4.55, z + 4.1); scene.add(pole, housing); ;['#ef4444', '#facc15', '#22c55e'].forEach((color, index) => { const lamp = new THREE.Mesh(new THREE.SphereGeometry(.13, 8, 8), new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: index === 2 ? 2 : .2 })); lamp.position.set(x + 4.1, 4.95 - index * .42, z + 3.85); scene.add(lamp); lights.push(lamp) }) }
