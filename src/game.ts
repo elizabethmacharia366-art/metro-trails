@@ -1,9 +1,19 @@
 import * as THREE from 'three'
 
-export type GameEvent = { type: 'mission' | 'discovery'; amount?: number; detail?: string }
+export type GameEvent = { type: 'mission' | 'discovery' | 'mode'; amount?: number; detail?: string }
 
 const roads = [-72, -48, -24, 0, 24, 48, 72]
-const colors = ['#d0a470', '#c7d4dc', '#9d7474', '#e6d4ad', '#6d8493']
+const buildingColors = ['#d0a470', '#c7d4dc', '#9d7474', '#e6d4ad', '#6d8493']
+const clothes = ['#f59e0b', '#ec4899', '#38bdf8', '#8b5cf6', '#34d399', '#fb923c', '#f43f5e', '#22c55e']
+
+function person(color: string, scale = 1) {
+  const group = new THREE.Group()
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(.34 * scale, .46 * scale, 1.3 * scale, 8), new THREE.MeshStandardMaterial({ color }))
+  torso.position.y = 1.12 * scale
+  const head = new THREE.Mesh(new THREE.SphereGeometry(.36 * scale, 10, 8), new THREE.MeshStandardMaterial({ color: '#b97854' }))
+  head.position.y = 2 * scale; group.add(torso, head)
+  return group
+}
 
 export function createCity(canvas: HTMLCanvasElement, onEvent: (event: GameEvent) => void) {
   const scene = new THREE.Scene(); scene.background = new THREE.Color('#73b7dc'); scene.fog = new THREE.Fog('#73b7dc', 74, 250)
@@ -12,16 +22,51 @@ export function createCity(canvas: HTMLCanvasElement, onEvent: (event: GameEvent
   scene.add(new THREE.HemisphereLight('#e1f5ff', '#2e5335', 2.4)); const sun = new THREE.DirectionalLight('#fff0c0', 2.1); sun.position.set(-50, 75, 40); sun.castShadow = true; scene.add(sun)
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(360, 360), new THREE.MeshStandardMaterial({ color: '#628b59', roughness: 1 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground)
   const roadMaterial = new THREE.MeshStandardMaterial({ color: '#303940', roughness: .9 })
-  roads.forEach((point) => { const h = new THREE.Mesh(new THREE.BoxGeometry(190, .1, 8), roadMaterial); h.position.set(0, .06, point); const v = new THREE.Mesh(new THREE.BoxGeometry(8, .1, 190), roadMaterial); v.position.set(point, .06, 0); scene.add(h, v) })
-  for (let x = -60; x <= 60; x += 12) for (let z = -60; z <= 60; z += 12) { if (roads.some((road) => Math.abs(road - x) < 3 || Math.abs(road - z) < 3)) continue; const height = 5 + Math.random() * 21; const b = new THREE.Mesh(new THREE.BoxGeometry(7.2, height, 7.2), new THREE.MeshStandardMaterial({ color: colors[Math.floor(Math.random() * colors.length)], roughness: .78 })); b.position.set(x, height / 2, z); b.castShadow = true; b.receiveShadow = true; scene.add(b) }
-  const car = new THREE.Group(); const body = new THREE.Mesh(new THREE.BoxGeometry(3.2, .8, 5.8), new THREE.MeshStandardMaterial({ color: '#ef4444', metalness: .25, roughness: .25 })); body.position.y = 1.05; const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.45, .9, 3), new THREE.MeshStandardMaterial({ color: '#0f3556', metalness: .35, roughness: .15 })); cabin.position.set(0, 1.72, -.2); car.add(body, cabin); [-1.4, 1.4].forEach((x) => [-1.9, 1.9].forEach((z) => { const wheel = new THREE.Mesh(new THREE.CylinderGeometry(.62, .62, .35, 12), new THREE.MeshStandardMaterial({ color: '#101217' })); wheel.rotation.z = Math.PI / 2; wheel.position.set(x, .63, z); car.add(wheel) })); car.position.set(0, 0, 9); scene.add(car)
-  const pedestrians: { mesh: THREE.Group; heading: number; speed: number }[] = []; ['#f59e0b','#ec4899','#38bdf8','#8b5cf6','#34d399','#fb923c'].forEach((color, index) => { const person = new THREE.Group(); const torso = new THREE.Mesh(new THREE.CylinderGeometry(.34, .46, 1.3, 8), new THREE.MeshStandardMaterial({ color })); torso.position.y = 1.12; const head = new THREE.Mesh(new THREE.SphereGeometry(.36, 10, 8), new THREE.MeshStandardMaterial({ color: '#b97854' })); head.position.y = 2; person.add(torso, head); person.position.set(-48 + index * 18, 0, -25 + (index % 3) * 24); scene.add(person); pedestrians.push({ mesh: person, heading: Math.random() * Math.PI * 2, speed: .35 + Math.random() * .3 }) })
-  const targets = [new THREE.Vector3(-24, 0, 0), new THREE.Vector3(24, 0, -24), new THREE.Vector3(0, 0, -66)]; let mission = 0; const marker = new THREE.Group(); const ring = new THREE.Mesh(new THREE.TorusGeometry(3.5, .23, 10, 28), new THREE.MeshBasicMaterial({ color: '#facc15' })); ring.rotation.x = Math.PI / 2; ring.position.y = .4; const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.65, 1.65, 8, 18, 1, true), new THREE.MeshBasicMaterial({ color: '#facc15', transparent: true, opacity: .18, side: THREE.DoubleSide })); beam.position.y = 4; marker.add(ring, beam); marker.position.copy(targets[0]); scene.add(marker)
+  roads.forEach((road) => { const h = new THREE.Mesh(new THREE.BoxGeometry(190, .1, 8), roadMaterial); h.position.set(0, .06, road); const v = new THREE.Mesh(new THREE.BoxGeometry(8, .1, 190), roadMaterial); v.position.set(road, .06, 0); scene.add(h, v) })
+  const walls: THREE.Box3[] = []
+  for (let x = -60; x <= 60; x += 12) for (let z = -60; z <= 60; z += 12) {
+    if (roads.some((road) => Math.abs(road - x) < 3 || Math.abs(road - z) < 3)) continue
+    const height = 5 + Math.random() * 21; const building = new THREE.Mesh(new THREE.BoxGeometry(7.2, height, 7.2), new THREE.MeshStandardMaterial({ color: buildingColors[Math.floor(Math.random() * buildingColors.length)], roughness: .78 }))
+    building.position.set(x, height / 2, z); building.castShadow = building.receiveShadow = true; scene.add(building); walls.push(new THREE.Box3().setFromCenterAndSize(building.position, new THREE.Vector3(7.2, height, 7.2)))
+  }
+  const car = new THREE.Group(); const body = new THREE.Mesh(new THREE.BoxGeometry(3.2, .8, 5.8), new THREE.MeshStandardMaterial({ color: '#ef4444', metalness: .25, roughness: .25 })); body.position.y = 1.05
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.45, .9, 3), new THREE.MeshStandardMaterial({ color: '#0f3556', metalness: .35, roughness: .15 })); cabin.position.set(0, 1.72, -.2); car.add(body, cabin)
+  ;[-1.4, 1.4].forEach((x) => [-1.9, 1.9].forEach((z) => { const wheel = new THREE.Mesh(new THREE.CylinderGeometry(.62, .62, .35, 12), new THREE.MeshStandardMaterial({ color: '#101217' })); wheel.rotation.z = Math.PI / 2; wheel.position.set(x, .63, z); car.add(wheel) }))
+  car.position.set(0, 0, 9); scene.add(car)
+  const player = person('#f8fafc', 1.12); player.position.set(3.3, 0, 9); player.visible = false; scene.add(player)
+  const crowd: { mesh: THREE.Group; speed: number; limit: number }[] = []
+  for (let index = 0; index < 36; index += 1) {
+    const walker = person(clothes[index % clothes.length]); const horizontal = index % 2 === 0; const lane = roads[index % roads.length] + (index % 3 - 1) * 5.8
+    walker.position.set(horizontal ? -82 + Math.random() * 164 : lane, 0, horizontal ? lane : -82 + Math.random() * 164); walker.rotation.y = horizontal ? Math.PI / 2 : 0; scene.add(walker); crowd.push({ mesh: walker, speed: .5 + Math.random() * .5, limit: 76 })
+  }
+  const targets = [new THREE.Vector3(-24, 0, 0), new THREE.Vector3(24, 0, -24), new THREE.Vector3(0, 0, -66)]; let mission = 0
+  const marker = new THREE.Group(); const ring = new THREE.Mesh(new THREE.TorusGeometry(3.5, .23, 10, 28), new THREE.MeshBasicMaterial({ color: '#facc15' })); ring.rotation.x = Math.PI / 2; ring.position.y = .4
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.65, 1.65, 8, 18, 1, true), new THREE.MeshBasicMaterial({ color: '#facc15', transparent: true, opacity: .18, side: THREE.DoubleSide })); beam.position.y = 4; marker.add(ring, beam); marker.position.copy(targets[0]); scene.add(marker)
   const discoveries = [[-47, -47, 'Old cinema ticket'], [48, 24, 'Street-art note'], [-24, 48, 'Radio fragment']].map(([x, z, detail]) => { const gem = new THREE.Mesh(new THREE.OctahedronGeometry(1), new THREE.MeshStandardMaterial({ color: '#38f5e8', emissive: '#0d9488', emissiveIntensity: 1.5 })); gem.position.set(Number(x), 2, Number(z)); scene.add(gem); return { gem, detail: String(detail), found: false } })
-  const keys = new Set<string>(); const down = (event: KeyboardEvent) => keys.add(event.key.toLowerCase()); const up = (event: KeyboardEvent) => keys.delete(event.key.toLowerCase()); addEventListener('keydown', down); addEventListener('keyup', up)
-  let frame = 0, last = performance.now(), started = false
+  const keys = new Set<string>(); let started = false; let driving = true
+  const canMove = (position: THREE.Vector3, radius: number) => !walls.some((wall) => wall.clone().expandByScalar(radius).containsPoint(position))
+  const move = (object: THREE.Object3D, speed: number, delta: number, radius: number) => { const next = new THREE.Vector3(0, 0, speed * delta).applyQuaternion(object.quaternion).add(object.position); if (canMove(next, radius)) object.position.copy(next) }
+  const toggleVehicle = () => {
+    if (!started) return
+    if (driving) { player.position.copy(car.position).add(new THREE.Vector3(3.1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), car.rotation.y)); player.rotation.y = car.rotation.y; player.visible = true; driving = false; onEvent({ type: 'mode', detail: 'On foot — press E beside the car to enter.' }) }
+    else if (player.position.distanceTo(car.position) < 4.5) { player.visible = false; driving = true; onEvent({ type: 'mode', detail: 'Driving — press E to exit the car.' }) }
+    else onEvent({ type: 'mode', detail: 'Move closer to the car to enter it.' })
+  }
+  const down = (event: KeyboardEvent) => { const key = event.key.toLowerCase(); if (key === 'e' && !event.repeat) toggleVehicle(); keys.add(key) }; const up = (event: KeyboardEvent) => keys.delete(event.key.toLowerCase()); addEventListener('keydown', down); addEventListener('keyup', up)
+  let frame = 0; let last = performance.now()
   const resize = () => { const { clientWidth: width, clientHeight: height } = canvas; renderer.setSize(width, height, false); camera.aspect = width / height; camera.updateProjectionMatrix() }; const observer = new ResizeObserver(resize); observer.observe(canvas); resize()
-  const tick = (now: number) => { const delta = Math.min((now - last) / 1000, .05); last = now; if (started) { const forward = (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0); const turn = (keys.has('a') || keys.has('arrowleft') ? 1 : 0) - (keys.has('d') || keys.has('arrowright') ? 1 : 0); if (forward) car.rotation.y += turn * delta * 1.8 * Math.sign(forward); car.translateZ(forward * (keys.has(' ') ? 0 : 15) * delta); car.position.x = THREE.MathUtils.clamp(car.position.x, -85, 85); car.position.z = THREE.MathUtils.clamp(car.position.z, -85, 85); const desired = car.position.clone().add(new THREE.Vector3(0, 10, 16).applyAxisAngle(new THREE.Vector3(0, 1, 0), car.rotation.y)); camera.position.lerp(desired, .065); camera.lookAt(car.position.x, 1, car.position.z) }
-    pedestrians.forEach((person) => { person.mesh.position.x += Math.sin(person.heading) * person.speed * delta; person.mesh.position.z += Math.cos(person.heading) * person.speed * delta; person.heading += (Math.random() - .5) * delta; person.mesh.rotation.y = person.heading }); marker.rotation.y += delta; discoveries.forEach((item) => { if (item.found) return; item.gem.rotation.y += delta * 2; item.gem.position.y = 2 + Math.sin(now / 260) * .35; if (started && car.position.distanceTo(item.gem.position) < 4) { item.found = true; scene.remove(item.gem); onEvent({ type: 'discovery', amount: 100, detail: item.detail }) } }); if (started && mission < targets.length && car.position.distanceTo(marker.position) < 4.7) { onEvent({ type: 'mission', amount: [250, 400, 650][mission] }); mission += 1; if (mission < targets.length) marker.position.copy(targets[mission]); else marker.visible = false }; renderer.render(scene, camera); frame = requestAnimationFrame(tick) }; frame = requestAnimationFrame(tick)
-  return { start: () => { started = true }, stop: () => { cancelAnimationFrame(frame); observer.disconnect(); removeEventListener('keydown', down); removeEventListener('keyup', up); renderer.dispose() } }
+  const tick = (now: number) => {
+    const delta = Math.min((now - last) / 1000, .05); last = now
+    if (started) {
+      const forward = (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0); const turn = (keys.has('a') || keys.has('arrowleft') ? 1 : 0) - (keys.has('d') || keys.has('arrowright') ? 1 : 0); const actor = driving ? car : player
+      if (forward) actor.rotation.y += turn * delta * (driving ? 1.8 : 2.6) * Math.sign(forward); move(actor, forward * (driving ? (keys.has(' ') ? 0 : 15) : 7), delta, driving ? 2.6 : .7)
+      actor.position.x = THREE.MathUtils.clamp(actor.position.x, -85, 85); actor.position.z = THREE.MathUtils.clamp(actor.position.z, -85, 85)
+      const desired = actor.position.clone().add(new THREE.Vector3(0, driving ? 10 : 7, driving ? 16 : 11).applyAxisAngle(new THREE.Vector3(0, 1, 0), actor.rotation.y)); camera.position.lerp(desired, .065); camera.lookAt(actor.position.x, 1, actor.position.z)
+      discoveries.forEach((item) => { if (item.found) return; item.gem.rotation.y += delta * 2; item.gem.position.y = 2 + Math.sin(now / 260) * .35; if (actor.position.distanceTo(item.gem.position) < 4) { item.found = true; scene.remove(item.gem); onEvent({ type: 'discovery', amount: 100, detail: item.detail }) } })
+      if (mission < targets.length && actor.position.distanceTo(marker.position) < 4.7) { onEvent({ type: 'mission', amount: [250, 400, 650][mission] }); mission += 1; if (mission < targets.length) marker.position.copy(targets[mission]); else marker.visible = false }
+    }
+    crowd.forEach(({ mesh, speed, limit }) => { mesh.translateZ(speed * delta); if (Math.abs(mesh.position.x) > limit || Math.abs(mesh.position.z) > limit) mesh.rotation.y += Math.PI })
+    marker.rotation.y += delta; renderer.render(scene, camera); frame = requestAnimationFrame(tick)
+  }; frame = requestAnimationFrame(tick)
+  return { start: () => { started = true; onEvent({ type: 'mode', detail: 'Driving — press E to exit the car.' }) }, stop: () => { cancelAnimationFrame(frame); observer.disconnect(); removeEventListener('keydown', down); removeEventListener('keyup', up); renderer.dispose() } }
 }
